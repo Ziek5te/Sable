@@ -2,11 +2,14 @@ package com.sable;
 
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import net.runelite.client.hiscore.HiscoreSkill;
 
 /**
  * The panel's two sections: the clan overview, and every rank in the clan under it.
@@ -38,6 +41,9 @@ final class AccountView
 		{
 		}
 	}
+
+	/** How the bot words a weekly event win. */
+	private static final Pattern EVENT_WIN = Pattern.compile("(?:Skill|Boss) of the Week — (.+)");
 
 	private AccountView()
 	{
@@ -348,7 +354,7 @@ final class AccountView
 
 		for (ClanInfo.Recent r : c.recent)
 		{
-			Ui.Line line = new Ui.Line(r.what, (r.points > 0 ? "+" : "") + number(r.points) + "  " + ago(r.at, now), icons == null ? null : icons.itemNamed(r.what), Ui.TEXT, Ui.MUTED, false);
+			Ui.Line line = new Ui.Line(r.what, (r.points > 0 ? "+" : "") + number(r.points) + "  " + ago(r.at, now), recentIcon(icons, r.what), Ui.TEXT, Ui.MUTED, false);
 			boolean link = onOpen != null && r.url != null;
 			String hint = link ? "Click to open the post in Discord" : null;
 			line.setToolTipText(r.detail.isEmpty() ? hint : (hint == null ? r.detail : r.detail + " \u00B7 " + hint));
@@ -362,6 +368,58 @@ final class AccountView
 		}
 
 		return p;
+	}
+
+	/** The picture for one award: the skill's or boss's own for a weekly event win, otherwise the item's. */
+	private static Icon recentIcon(Icons icons, String what)
+	{
+		if (icons == null)
+		{
+			return null;
+		}
+
+		HiscoreSkill metric = eventMetric(what);
+
+		return metric == null ? icons.itemNamed(what) : icons.sprite(metric.getSpriteId());
+	}
+
+	/** The skill or boss named in "Skill of the Week — Agility" and the like; null for anything else. */
+	static HiscoreSkill eventMetric(String what)
+	{
+		Matcher m = EVENT_WIN.matcher(what);
+
+		if (!m.matches())
+		{
+			return null;
+		}
+
+		// Several bosses sharing a week are joined by "+": the first one stands for them.
+		String wanted = letters(m.group(1).split("\\+")[0]);
+
+		if (wanted.equals("runecrafting"))
+		{
+			wanted = "runecraft";
+		}
+
+		else if (wanted.equals("thefracturedarchive"))
+		{
+			wanted = "fracturedarchive";
+		}
+
+		for (HiscoreSkill s : HiscoreSkill.values())
+		{
+			if (letters(s.name()).equals(wanted))
+			{
+				return s;
+			}
+		}
+
+		return null;
+	}
+
+	private static String letters(String s)
+	{
+		return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
 	}
 
 	/** How long ago, in the words a person would use. */

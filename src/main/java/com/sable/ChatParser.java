@@ -37,7 +37,7 @@ final class ChatParser
 		PB_PREFIX + "(?:<col=[0-9a-f]{6}>|@.+?@)(?<pb>[0-9:]+(?:\\.[0-9]+)?)</col> \\(new personal best\\)");
 
 	static final Pattern KILL_DURATION = Pattern.compile(
-		PB_PREFIX + "(?:<col=[0-9a-f]{6}>|@.+?@)[0-9:.]+</col>\\. Personal best: (?:<col=ff0000>|@.+?@)?"
+		PB_PREFIX + "(?:<col=[0-9a-f]{6}>|@.+?@)(?<run>[0-9:]+(?:\\.[0-9]+)?)</col>\\. Personal best: (?:<col=ff0000>|@.+?@)?"
 			+ "(?<pb>[0-9:]+(?:\\.[0-9]+)?)");
 
 	static final Pattern RAIDS_PB = Pattern.compile(
@@ -46,7 +46,7 @@ final class ChatParser
 
 	static final Pattern RAIDS_DURATION = Pattern.compile(
 		"<col=ef20ff>Congratulations - your raid is complete!</col><br>Team size: <col=ff0000>" + TEAM_SIZES
-			+ "</col> Duration:</col> <col=ff0000>[0-9:.]+</col> Personal best: </col><col=ff0000>"
+			+ "</col> Duration:</col> <col=ff0000>(?<run>[0-9:]+(?:\\.[0-9]+)?)</col> Personal best: </col><col=ff0000>"
 			+ "(?<pb>[0-9:]+(?:\\.[0-9]+)?)</col>");
 
 	// ChatCommandsPlugin: COLLECTION_LOG_ITEM_PATTERN
@@ -92,17 +92,19 @@ final class ChatParser
 		}
 	}
 
-	/** A time line: the best time it names, whether it is new, and the team size if the line says. */
+	/** A time line: the best time it names, this kill's own time, whether the best is new, and the team size if the line says. */
 	static final class Time
 	{
 		final long timeMs;
+		final long runMs; // this kill; the same as timeMs when the best is new
 		final boolean precise;
 		final boolean isNew;
 		final int teamSize; // -1 when the line does not say
 
-		Time(long timeMs, boolean precise, boolean isNew, int teamSize)
+		Time(long timeMs, long runMs, boolean precise, boolean isNew, int teamSize)
 		{
 			this.timeMs = timeMs;
+			this.runMs = runMs;
 			this.precise = precise;
 			this.isNew = isNew;
 			this.teamSize = teamSize;
@@ -207,7 +209,9 @@ final class ChatParser
 	{
 		String pb = m.group("pb");
 
-		return new Time(toMillis(pb), pb.contains("."), isNew, teamSize);
+		String run = isNew ? pb : m.group("run");
+
+		return new Time(toMillis(pb), toMillis(run), pb.contains("."), isNew, teamSize);
 	}
 
 	/** "Solo" is 1; "3 players" is 3; "8+ players" and "11-15 players" are read as their lower number. */

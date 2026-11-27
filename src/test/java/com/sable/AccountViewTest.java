@@ -265,6 +265,20 @@ public class AccountViewTest
 	}
 
 	@Test
+	public void aWeeklyEventWinIsPicturedByItsSkillOrBoss()
+	{
+		assertEquals(net.runelite.client.hiscore.HiscoreSkill.AGILITY, AccountView.eventMetric("Skill of the Week — Agility"));
+		assertEquals(net.runelite.client.hiscore.HiscoreSkill.RUNECRAFT, AccountView.eventMetric("Skill of the Week — Runecrafting"));
+		assertEquals(net.runelite.client.hiscore.HiscoreSkill.KREEARRA, AccountView.eventMetric("Boss of the Week — Kree Arra"));
+		assertEquals(net.runelite.client.hiscore.HiscoreSkill.CALLISTO, AccountView.eventMetric("Boss of the Week — Callisto+artio"));
+		assertEquals(null, AccountView.eventMetric("Zenyte shard"));
+
+		// Every one has a sprite to draw.
+		assertTrue(net.runelite.client.hiscore.HiscoreSkill.AGILITY.getSpriteId() > 0);
+		assertTrue(net.runelite.client.hiscore.HiscoreSkill.KREEARRA.getSpriteId() > 0);
+	}
+
+	@Test
 	public void recentPointsAreListedNewestFirstAndTheLinksOnlyWhereTheClanSetOne() throws Exception
 	{
 		System.setProperty("java.awt.headless", "true");

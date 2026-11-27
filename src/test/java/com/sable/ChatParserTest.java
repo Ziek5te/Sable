@@ -47,6 +47,7 @@ public class ChatParserTest
 
 		assertNotNull(t);
 		assertEquals(83_400, t.timeMs);
+		assertEquals(83_400, t.runMs);
 		assertTrue(t.isNew);
 		assertTrue(t.precise);
 		assertEquals(-1, t.teamSize);
@@ -59,6 +60,7 @@ public class ChatParserTest
 
 		assertNotNull(t);
 		assertEquals(83_400, t.timeMs);
+		assertEquals(90_600, t.runMs);
 		assertFalse(t.isNew);
 		assertTrue(t.precise);
 	}
@@ -99,6 +101,7 @@ public class ChatParserTest
 
 		assertNotNull(t);
 		assertEquals(960_000, t.timeMs);
+		assertEquals(1_080_000, t.runMs);
 		assertFalse(t.isNew);
 		assertEquals(1, t.teamSize);
 	}

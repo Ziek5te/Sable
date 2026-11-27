@@ -1031,6 +1031,7 @@ public class SablePlugin extends Plugin
 		data.addProperty("boss", kill.boss);
 		data.addProperty("kc", kill.kc);
 		data.addProperty("timeMs", time.timeMs);
+		data.addProperty("durationMs", time.runMs);
 		data.addProperty("teamSize", time.teamSize > 0 ? time.teamSize : teamSize());
 		data.addProperty("isNew", time.isNew);
 		data.addProperty("precise", time.precise);
