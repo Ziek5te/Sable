@@ -401,11 +401,6 @@ final class AccountView
 			wanted = "runecraft";
 		}
 
-		else if (wanted.equals("thefracturedarchive"))
-		{
-			wanted = "fracturedarchive";
-		}
-
 		for (HiscoreSkill s : HiscoreSkill.values())
 		{
 			if (letters(s.name()).equals(wanted))

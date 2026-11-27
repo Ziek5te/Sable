@@ -271,6 +271,7 @@ public class AccountViewTest
 		assertEquals(net.runelite.client.hiscore.HiscoreSkill.RUNECRAFT, AccountView.eventMetric("Skill of the Week — Runecrafting"));
 		assertEquals(net.runelite.client.hiscore.HiscoreSkill.KREEARRA, AccountView.eventMetric("Boss of the Week — Kree Arra"));
 		assertEquals(net.runelite.client.hiscore.HiscoreSkill.CALLISTO, AccountView.eventMetric("Boss of the Week — Callisto+artio"));
+		assertEquals(net.runelite.client.hiscore.HiscoreSkill.THE_FRACTURED_ARCHIVE, AccountView.eventMetric("Boss of the Week — The Fractured Archive"));
 		assertEquals(null, AccountView.eventMetric("Zenyte shard"));
 
 		// Every one has a sprite to draw.
