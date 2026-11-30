@@ -16,10 +16,10 @@ public class KeyCodeTest
 	@Test
 	public void theCodeSplitsIntoTheKeyAndTheAddress()
 	{
-		KeyCode k = KeyCode.parse(code("sbl_abc123", "http://203.0.113.9:5034"));
+		KeyCode k = KeyCode.parse(code("sbl_abc123", "https://bot.example.test:5034"));
 
 		assertEquals("sbl_abc123", k.key);
-		assertEquals("http://203.0.113.9:5034", k.address);
+		assertEquals("https://bot.example.test:5034", k.address);
 	}
 
 	@Test
@@ -41,8 +41,10 @@ public class KeyCodeTest
 	}
 
 	@Test
-	public void anythingThatIsNotAnHttpAddressIsIgnored()
+	public void anythingThatIsNotAnHttpsAddressIsIgnored()
 	{
+		assertEquals("", KeyCode.parse(code("sbl_x", "http://203.0.113.9:5034")).address);
+		assertEquals("", KeyCode.parse(code("sbl_x", "HTTP://host")).address);
 		assertEquals("", KeyCode.parse(code("sbl_x", "javascript:alert(1)")).address);
 		assertEquals("", KeyCode.parse(code("sbl_x", "ftp://host")).address);
 		assertEquals("", KeyCode.parse("sbl_x.!!!not-base64!!!").address);

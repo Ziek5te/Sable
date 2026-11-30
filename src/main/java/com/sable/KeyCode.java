@@ -8,8 +8,9 @@ import java.util.Base64;
  *
  * It lets the plugin carry no address of its own and the member type none: the clan's bot
  * puts its own address into the code it hands out. Only the key part is ever sent as the
- * credential. A code with no address part, or one that is not an http(s) address, gives
- * an empty address, and then nothing is sent.
+ * credential. A code with no address part, or one that is not an https address, gives
+ * an empty address, and then nothing is sent. Plain http is never accepted, so the key is
+ * never sent over an unencrypted connection.
  */
 final class KeyCode
 {
@@ -45,7 +46,7 @@ final class KeyCode
 				decoded = decoded.substring(0, decoded.length() - 1);
 			}
 
-			if (decoded.toLowerCase().startsWith("http://") || decoded.toLowerCase().startsWith("https://"))
+			if (decoded.toLowerCase().startsWith("https://"))
 			{
 				address = decoded;
 			}
