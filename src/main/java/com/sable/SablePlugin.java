@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -190,6 +191,8 @@ public class SablePlugin extends Plugin
 	// A collection log line is held a moment: a pet's name only arrives there.
 	private final List<PendingLog> pendingLogs = new ArrayList<>();
 
+	private final LootMemory lootMemory = new LootMemory();
+
 	@Provides
 	SableConfig provideConfig(ConfigManager configManager)
 	{
@@ -283,6 +286,7 @@ public class SablePlugin extends Plugin
 		lastKill = null;
 		pendingTime = null;
 		pendingLogs.clear();
+		lootMemory.clear();
 	}
 
 	private final AccountView.Icons icons = new AccountView.Icons()
@@ -711,7 +715,8 @@ public class SablePlugin extends Plugin
 
 			if (pet ? config.pets() : config.collectionLog())
 			{
-				sendItem(pet ? "valuable_drop" : "new_item_obtained", p.name, 0, 0, 0);
+				String source = pet ? lootMemory.sourceNear(p.tick) : lootMemory.sourceOfItem(p.name, p.tick);
+				sendItem(pet ? "valuable_drop" : "new_item_obtained", p.name, 0, 0, 0, source);
 			}
 
 			return true;
@@ -989,6 +994,7 @@ public class SablePlugin extends Plugin
 	{
 		lastKill = kill;
 		lastKillTick = tick;
+		lootMemory.add(kill.boss, Collections.emptyList(), tick);
 
 		if (config.killsAndBests())
 		{
@@ -1048,6 +1054,17 @@ public class SablePlugin extends Plugin
 			return;
 		}
 
+		// Kept even with drops off: the collection log and pet reports name it too.
+		String source = event.getName() == null ? null : Text.removeTags(event.getName());
+		List<String> names = new ArrayList<>();
+
+		for (ItemStack stack : event.getItems())
+		{
+			names.add(itemManager.getItemComposition(stack.getId()).getName());
+		}
+
+		lootMemory.add(source, names, tick);
+
 		if (!config.drops())
 		{
 			return;
@@ -1060,6 +1077,9 @@ public class SablePlugin extends Plugin
 		{
 			quantities.merge(stack.getId(), stack.getQuantity(), Integer::sum);
 		}
+
+		// Everything worth reporting from this one kill or chest goes in one report.
+		JsonArray worth = new JsonArray();
 
 		for (Map.Entry<Integer, Integer> e : quantities.entrySet())
 		{
@@ -1074,7 +1094,23 @@ public class SablePlugin extends Plugin
 
 			ItemComposition composition = itemManager.getItemComposition(id);
 
-			sendItem("valuable_drop", composition.getName(), id, quantity, value);
+			JsonObject item = new JsonObject();
+			item.addProperty("itemId", id);
+			item.addProperty("quantity", quantity);
+			item.addProperty("value", value);
+			item.addProperty("name", composition.getName());
+			worth.add(item);
+		}
+
+		if (worth.size() == 1)
+		{
+			JsonObject item = worth.get(0).getAsJsonObject();
+			sendItem("valuable_drop", item.get("name").getAsString(), item.get("itemId").getAsInt(),
+				item.get("quantity").getAsInt(), item.get("value").getAsLong(), source);
+		}
+		else if (worth.size() > 1)
+		{
+			sendItems(worth, source);
 		}
 	}
 
@@ -1108,7 +1144,7 @@ public class SablePlugin extends Plugin
 	}
 
 	/** A drop, a collection log slot or a pet: the three that can carry who else was there. */
-	private void sendItem(String type, String name, int itemId, int quantity, long value)
+	private void sendItem(String type, String name, int itemId, int quantity, long value, String source)
 	{
 		JsonObject data = new JsonObject();
 
@@ -1125,11 +1161,39 @@ public class SablePlugin extends Plugin
 		// A pet has no price; the bot pays those at a flat rate.
 		data.addProperty("value", value);
 
+		// The monster, raid or clue it came from, when the game said.
+		if (source != null && !source.isEmpty())
+		{
+			data.addProperty("lootSource", source);
+		}
+
 		JsonObject enriched = new JsonObject();
 		enriched.addProperty("itemName", name);
 
 		send(type, data, enriched, true);
+		watchPoints();
+	}
 
+	/** Several items from one kill or chest. */
+	private void sendItems(JsonArray items, String source)
+	{
+		JsonObject data = new JsonObject();
+		data.add("items", items);
+
+		if (source != null && !source.isEmpty())
+		{
+			data.addProperty("lootSource", source);
+		}
+
+		JsonObject enriched = new JsonObject();
+		enriched.addProperty("itemName", items.get(0).getAsJsonObject().get("name").getAsString());
+
+		send("valuable_drop", data, enriched, true);
+		watchPoints();
+	}
+
+	private void watchPoints()
+	{
 		// The bot awards a few seconds after the report, so look for the new total then, and once more in case it was slow.
 		pointsWatchUntil = System.currentTimeMillis() + 60_000;
 		executor.schedule(() -> sender.fetchClan(currentName, this::applyClan), 9, TimeUnit.SECONDS);
