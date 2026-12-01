@@ -2,9 +2,14 @@ package com.sable;
 
 import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Where the last loot and kills came from, for the collection log and pet lines:
@@ -29,7 +34,54 @@ class LootMemory
 		}
 	}
 
+	private static final Pattern MODE = Pattern.compile("(.+?) (?:Challenge|Hard|Expert|Entry) Mode");
+
 	private final Deque<Seen> seen = new ArrayDeque<>();
+
+	// The raids last finished in another mode, and which Gauntlet: loot names neither.
+	private final Map<String, String> modes = new HashMap<>();
+	private String gauntlet;
+
+	/** A kill count line, which names the mode. The reward chest can be opened much later. */
+	void kill(String boss, int tick)
+	{
+		Matcher m = MODE.matcher(boss);
+
+		if (m.matches())
+		{
+			modes.put(m.group(1).toLowerCase(), boss);
+		}
+		else
+		{
+			// A normal run of that raid: the next chest is a normal one again.
+			modes.remove(boss.toLowerCase());
+		}
+
+		if (boss.endsWith("Gauntlet"))
+		{
+			gauntlet = boss;
+		}
+
+		add(boss, Collections.emptyList(), tick);
+	}
+
+	/** The source as the last kill count line named it, mode and all; otherwise as given. */
+	String fullName(String source)
+	{
+		if (source == null)
+		{
+			return null;
+		}
+
+		String low = source.toLowerCase();
+
+		if (gauntlet != null && (low.endsWith("gauntlet") || low.endsWith("hunllef")))
+		{
+			return gauntlet;
+		}
+
+		return modes.getOrDefault(low, source);
+	}
 
 	/** Loot with its item names, or a kill with none. */
 	void add(String source, Collection<String> itemNames, int tick)
@@ -85,5 +137,7 @@ class LootMemory
 	void clear()
 	{
 		seen.clear();
+		modes.clear();
+		gauntlet = null;
 	}
 }

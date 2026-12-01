@@ -22,6 +22,24 @@ public class LootMemoryTest
 	}
 
 	@Test
+	public void aChestTakesTheModeFromTheLastKillLine()
+	{
+		LootMemory m = new LootMemory();
+		m.kill("Chambers of Xeric Challenge Mode", 100);
+
+		assertEquals("Chambers of Xeric Challenge Mode", m.fullName("Chambers of Xeric"));
+		assertEquals("Theatre of Blood", m.fullName("Theatre of Blood"));
+
+		m.kill("Chambers of Xeric", 900);
+		assertEquals("Chambers of Xeric", m.fullName("Chambers of Xeric"));
+
+		m.kill("Corrupted Gauntlet", 1000);
+		assertEquals("Corrupted Gauntlet", m.fullName("The Gauntlet"));
+		assertEquals("Corrupted Gauntlet", m.fullName("Corrupted Hunllef"));
+		assertEquals("Zulrah", m.fullName("Zulrah"));
+	}
+
+	@Test
 	public void aPetTakesTheNewestKillNearby()
 	{
 		LootMemory m = new LootMemory();

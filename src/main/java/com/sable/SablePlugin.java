@@ -10,7 +10,6 @@ import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -994,7 +993,7 @@ public class SablePlugin extends Plugin
 	{
 		lastKill = kill;
 		lastKillTick = tick;
-		lootMemory.add(kill.boss, Collections.emptyList(), tick);
+		lootMemory.kill(kill.boss, tick);
 
 		if (config.killsAndBests())
 		{
@@ -1055,7 +1054,7 @@ public class SablePlugin extends Plugin
 		}
 
 		// Kept even with drops off: the collection log and pet reports name it too.
-		String source = event.getName() == null ? null : Text.removeTags(event.getName());
+		String source = lootMemory.fullName(event.getName() == null ? null : Text.removeTags(event.getName()));
 		List<String> names = new ArrayList<>();
 
 		for (ItemStack stack : event.getItems())
