@@ -5,6 +5,8 @@ import java.util.Collections;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 
 public class LootMemoryTest
@@ -37,6 +39,23 @@ public class LootMemoryTest
 		assertEquals("Corrupted Gauntlet", m.fullName("The Gauntlet"));
 		assertEquals("Corrupted Gauntlet", m.fullName("Corrupted Hunllef"));
 		assertEquals("Zulrah", m.fullName("Zulrah"));
+	}
+
+	@Test
+	public void anAwakenedBossIsNamedAsSuch()
+	{
+		LootMemory m = new LootMemory();
+		m.kill("Duke Sucellus (Awakened)", 100);
+
+		assertEquals("Duke Sucellus (Awakened)", m.fullName("Duke Sucellus"));
+		assertTrue(LootMemory.waitsForKillLine("The Leviathan"));
+		assertFalse(LootMemory.waitsForKillLine("Zulrah"));
+
+		m.kill("Leviathan (awakened)", 200);
+		assertEquals("Leviathan (awakened)", m.fullName("The Leviathan"));
+
+		m.kill("Duke Sucellus", 900);
+		assertEquals("Duke Sucellus", m.fullName("Duke Sucellus"));
 	}
 
 	@Test

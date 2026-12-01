@@ -1,6 +1,7 @@
 package com.sable;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
@@ -34,7 +35,24 @@ class LootMemory
 		}
 	}
 
-	private static final Pattern MODE = Pattern.compile("(.+?) (?:Challenge|Hard|Expert|Entry) Mode");
+	private static final Pattern MODE = Pattern.compile("(.+?)(?: (?:Challenge|Hard|Expert|Entry) Mode| \\((?i:awakened)\\))");
+
+	// The bosses with an awakened form. Their loot can arrive just before the line that says so.
+	private static final Set<String> AWAKENABLE = new HashSet<>(Arrays.asList("duke sucellus", "leviathan", "whisperer", "vardorvis"));
+
+	/** A name as it is matched: lower case, without "the". */
+	private static String key(String name)
+	{
+		String low = name.toLowerCase();
+
+		return low.startsWith("the ") ? low.substring(4) : low;
+	}
+
+	/** Whether a report about this source should wait a moment for the kill count line. */
+	static boolean waitsForKillLine(String source)
+	{
+		return source != null && AWAKENABLE.contains(key(source));
+	}
 
 	private final Deque<Seen> seen = new ArrayDeque<>();
 
@@ -49,12 +67,12 @@ class LootMemory
 
 		if (m.matches())
 		{
-			modes.put(m.group(1).toLowerCase(), boss);
+			modes.put(key(m.group(1)), boss);
 		}
 		else
 		{
 			// A normal run of that raid: the next chest is a normal one again.
-			modes.remove(boss.toLowerCase());
+			modes.remove(key(boss));
 		}
 
 		if (boss.endsWith("Gauntlet"))
@@ -80,7 +98,7 @@ class LootMemory
 			return gauntlet;
 		}
 
-		return modes.getOrDefault(low, source);
+		return modes.getOrDefault(key(source), source);
 	}
 
 	/** Loot with its item names, or a kill with none. */

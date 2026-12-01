@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
@@ -192,6 +193,9 @@ public class SablePlugin extends Plugin
 
 	private final LootMemory lootMemory = new LootMemory();
 
+	// Reports waiting for a kill count line, and the tick each goes out.
+	private final List<Held> held = new ArrayList<>();
+
 	@Provides
 	SableConfig provideConfig(ConfigManager configManager)
 	{
@@ -286,6 +290,7 @@ public class SablePlugin extends Plugin
 		pendingTime = null;
 		pendingLogs.clear();
 		lootMemory.clear();
+		held.clear();
 	}
 
 	private final AccountView.Icons icons = new AccountView.Icons()
@@ -702,6 +707,18 @@ public class SablePlugin extends Plugin
 			updateLiveRank();
 		}
 
+		held.removeIf(h ->
+		{
+			if (tick < h.due)
+			{
+				return false;
+			}
+
+			h.report.accept(lootMemory.fullName(h.source));
+
+			return true;
+		});
+
 		// A collection log line is a pet when the pet message came just before or just after it.
 		pendingLogs.removeIf(p ->
 		{
@@ -714,7 +731,7 @@ public class SablePlugin extends Plugin
 
 			if (pet ? config.pets() : config.collectionLog())
 			{
-				String source = pet ? lootMemory.sourceNear(p.tick) : lootMemory.sourceOfItem(p.name, p.tick);
+				String source = lootMemory.fullName(pet ? lootMemory.sourceNear(p.tick) : lootMemory.sourceOfItem(p.name, p.tick));
 				sendItem(pet ? "valuable_drop" : "new_item_obtained", p.name, 0, 0, 0, source);
 			}
 
@@ -1101,15 +1118,32 @@ public class SablePlugin extends Plugin
 			worth.add(item);
 		}
 
-		if (worth.size() == 1)
+		if (worth.size() == 0)
 		{
-			JsonObject item = worth.get(0).getAsJsonObject();
-			sendItem("valuable_drop", item.get("name").getAsString(), item.get("itemId").getAsInt(),
-				item.get("quantity").getAsInt(), item.get("value").getAsLong(), source);
+			return;
 		}
-		else if (worth.size() > 1)
+
+		Consumer<String> report = from ->
 		{
-			sendItems(worth, source);
+			if (worth.size() == 1)
+			{
+				JsonObject item = worth.get(0).getAsJsonObject();
+				sendItem("valuable_drop", item.get("name").getAsString(), item.get("itemId").getAsInt(),
+					item.get("quantity").getAsInt(), item.get("value").getAsLong(), from);
+			}
+			else
+			{
+				sendItems(worth, from);
+			}
+		};
+
+		if (LootMemory.waitsForKillLine(event.getName()))
+		{
+			held.add(new Held(event.getName(), tick + PET_TICKS, report));
+		}
+		else
+		{
+			report.accept(source);
 		}
 	}
 
@@ -1317,6 +1351,20 @@ public class SablePlugin extends Plugin
 		}
 
 		return n;
+	}
+
+	private static final class Held
+	{
+		final String source;
+		final int due;
+		final Consumer<String> report;
+
+		Held(String source, int due, Consumer<String> report)
+		{
+			this.source = source;
+			this.due = due;
+			this.report = report;
+		}
 	}
 
 	private static final class PendingLog

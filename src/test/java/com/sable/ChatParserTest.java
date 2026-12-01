@@ -25,6 +25,8 @@ public class ChatParserTest
 	public void raidCountsKeepTheirMode()
 	{
 		assertEquals("Theatre of Blood", ChatParser.kill("Your completed Theatre of Blood count is: <col=ff0000>42</col>.").boss);
+		assertEquals("Duke Sucellus (Awakened)",
+			ChatParser.kill("Your Duke Sucellus (Awakened) kill count is: <col=ff0000>2</col>.").boss);
 		assertEquals("Theatre of Blood Hard Mode",
 			ChatParser.kill("Your completed Theatre of Blood: Hard Mode count is: <col=ff0000>7</col>.").boss);
 		assertEquals("Chambers of Xeric Challenge Mode",
