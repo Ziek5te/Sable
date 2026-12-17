@@ -188,6 +188,10 @@ public class SablePlugin extends Plugin
 
 	private int lastPetTick = -100;
 
+	// A pet message waits to see whether a collection log line comes with it; none means a pet the player already had.
+	private int petMessageTick = -100;
+	private int petLogTick = -100;
+
 	// A collection log line is held a moment: a pet's name only arrives there.
 	private final List<PendingLog> pendingLogs = new ArrayList<>();
 
@@ -729,6 +733,11 @@ public class SablePlugin extends Plugin
 
 			boolean pet = Math.abs(p.tick - lastPetTick) <= PET_TICKS;
 
+			if (pet)
+			{
+				petLogTick = p.tick;
+			}
+
 			if (pet ? config.pets() : config.collectionLog())
 			{
 				String source = lootMemory.fullName(pet ? lootMemory.sourceNear(p.tick) : lootMemory.sourceOfItem(p.name, p.tick));
@@ -737,6 +746,18 @@ public class SablePlugin extends Plugin
 
 			return true;
 		});
+
+		// A log line follows its pet message within PET_TICKS and is held PET_TICKS more, so after that long a pet with no line was one already owned.
+		if (petMessageTick > -100 && tick - petMessageTick > PET_TICKS * 2)
+		{
+			int at = petMessageTick;
+			petMessageTick = -100;
+
+			if (Math.abs(petLogTick - at) > PET_TICKS && config.pets())
+			{
+				sendDuplicatePet(lootMemory.fullName(lootMemory.sourceNear(at)));
+			}
+		}
 	}
 
 	private static final java.util.regex.Pattern IMG = java.util.regex.Pattern.compile("<img=(\\d+)>");
@@ -936,6 +957,7 @@ public class SablePlugin extends Plugin
 		if (ChatParser.pet(plain))
 		{
 			lastPetTick = tick;
+			petMessageTick = tick;
 
 			return;
 		}
@@ -1204,6 +1226,25 @@ public class SablePlugin extends Plugin
 		enriched.addProperty("itemName", name);
 
 		send(type, data, enriched, true);
+		watchPoints();
+	}
+
+	/**
+	 * A pet the player already had: the game prints its message and no collection log line, so the pet's name never comes.
+	 * The bot names it from where it came from.
+	 */
+	private void sendDuplicatePet(String source)
+	{
+		JsonObject data = new JsonObject();
+		data.addProperty("value", 0);
+		data.addProperty("duplicatePet", true);
+
+		if (source != null && !source.isEmpty())
+		{
+			data.addProperty("lootSource", source);
+		}
+
+		send("valuable_drop", data, new JsonObject(), true);
 		watchPoints();
 	}
 
