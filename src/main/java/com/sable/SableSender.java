@@ -38,6 +38,9 @@ class SableSender
 {
 	private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 	private static final int TRIES = 3;
+
+	// How long the bot may hold a look at the Discord chat when nothing is new. It caps this itself.
+	private static final int CHAT_WAIT_SECONDS = 25;
 	private static final long[] BACKOFF_SECONDS = {2, 8};
 
 	@Inject
@@ -380,22 +383,36 @@ class SableSender
 		});
 	}
 
-	/** What was written in the clan chat channel in Discord since the last look. Silent on any failure. */
+	/**
+	 * What was written in the clan chat channel in Discord since the last look.
+	 *
+	 * The bot may hold the look for up to CHAT_WAIT_SECONDS when nothing is new,
+	 * and answers the moment something is written, so the connection needs more
+	 * patience than the others. `done` is told with null when the look failed,
+	 * so the caller knows it is over. It is not called when there is no key.
+	 */
 	void pollChat(long since, Consumer<JsonObject> done)
 	{
-		Request.Builder builder = key().isEmpty() ? null : request("/plugin/v1/chat?since=" + since);
+		Request.Builder builder = key().isEmpty() ? null : request("/plugin/v1/chat?since=" + since + "&wait=" + CHAT_WAIT_SECONDS);
 
 		if (builder == null)
 		{
+			done.accept(null);
 			return;
 		}
 
-		okHttpClient.newCall(builder.get().build()).enqueue(new Callback()
+		OkHttpClient patient = okHttpClient.newBuilder()
+			.readTimeout(CHAT_WAIT_SECONDS + 15, TimeUnit.SECONDS)
+			.callTimeout(CHAT_WAIT_SECONDS + 20, TimeUnit.SECONDS)
+			.build();
+
+		patient.newCall(builder.get().build()).enqueue(new Callback()
 		{
 			@Override
 			public void onFailure(Call call, IOException e)
 			{
 				log.debug("Sable: could not fetch the chat: {}", e.getMessage());
+				done.accept(null);
 			}
 
 			@Override
@@ -406,12 +423,15 @@ class SableSender
 					if (r.isSuccessful() && r.body() != null)
 					{
 						done.accept(gson.fromJson(r.body().string(), JsonObject.class));
+						return;
 					}
 				}
 				catch (IOException | RuntimeException e)
 				{
 					log.debug("Sable: could not read the chat: {}", e.getMessage());
 				}
+
+				done.accept(null);
 			}
 		});
 	}

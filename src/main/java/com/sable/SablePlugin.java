@@ -174,6 +174,10 @@ public class SablePlugin extends Plugin
 	private volatile long chatSince = -1;
 	private volatile boolean chatRelayOn = true;
 	private volatile long chatCheckedAt;
+	// Whether a look at the Discord chat is out right now, and which login it belongs to.
+	private final java.util.concurrent.atomic.AtomicBoolean chatLooking = new java.util.concurrent.atomic.AtomicBoolean();
+	private volatile int chatEpoch;
+	private volatile boolean chatRunning;
 
 	// Whether this login has already told the bot who is playing.
 	private boolean helloSent;
@@ -271,6 +275,8 @@ public class SablePlugin extends Plugin
 
 		sender.prepareDiscordIcon();
 
+		chatRunning = true;
+
 		jobs.add(executor.scheduleWithFixedDelay(sender::ping, 2, 60, TimeUnit.SECONDS));
 		jobs.add(executor.scheduleWithFixedDelay(() -> sender.fetchClan(currentName, this::applyClan), 5, 300, TimeUnit.SECONDS));
 		jobs.add(executor.scheduleWithFixedDelay(() -> panel.refresh(false), 3, 3, TimeUnit.SECONDS));
@@ -281,6 +287,9 @@ public class SablePlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		chatRunning = false;
+		chatEpoch++;
+
 		for (ScheduledFuture<?> job : jobs)
 		{
 			job.cancel(false);
@@ -669,6 +678,7 @@ public class SablePlugin extends Plugin
 			helloSent = false;
 			liveRank = null;
 			chatSince = -1;
+			chatEpoch++;
 		}
 	}
 
@@ -902,16 +912,40 @@ public class SablePlugin extends Plugin
 			return;
 		}
 
-		// With the relay off in the clan there is nothing to fetch, so look again only now and then.
-		if (!chatRelayOn && System.currentTimeMillis() - chatCheckedAt < CHAT_OFF_RECHECK_MS)
+		// One look at a time: the bot may hold it for a while, and the next starts when it comes back.
+		if (!chatRunning || !chatLooking.compareAndSet(false, true))
 		{
 			return;
 		}
 
-		chatCheckedAt = System.currentTimeMillis();
+		long now = System.currentTimeMillis();
+
+		// With the relay off in the clan there is nothing to fetch, so look again only now and then.
+		boolean relayOffAndRecent = !chatRelayOn && now - chatCheckedAt < CHAT_OFF_RECHECK_MS;
+
+		// On the login screen nothing is shown, so the look only says "still here": once a minute is plenty.
+		boolean waitingToLogIn = chatSince < 0 && client.getGameState() != GameState.LOGGED_IN && now - chatCheckedAt < CHAT_OFF_RECHECK_MS;
+
+		if (relayOffAndRecent || waitingToLogIn)
+		{
+			chatLooking.set(false);
+			return;
+		}
+
+		chatCheckedAt = now;
+
+		// A login screen in the meantime makes this look stale: what it brings back is not to be believed.
+		int epoch = chatEpoch;
 
 		sender.pollChat(chatSince, json ->
 		{
+			chatLooking.set(false);
+
+			if (json == null || epoch != chatEpoch)
+			{
+				return;
+			}
+
 			chatRelayOn = json.has("enabled") && json.get("enabled").getAsBoolean();
 
 			if (json.has("last"))
@@ -929,6 +963,12 @@ public class SablePlugin extends Plugin
 				}
 
 				chatSince = last;
+			}
+
+			// A bot that was willing to wait has just answered, so ask again at once: that is what keeps the line open.
+			if (chatRelayOn && json.has("long") && json.get("long").getAsBoolean() && chatSince >= 0)
+			{
+				executor.execute(this::pollDiscordChat);
 			}
 		});
 	}
