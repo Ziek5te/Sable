@@ -110,6 +110,27 @@ final class ClanInfo
 		}
 	}
 
+	/** A weekly event running now, and where the member stands in it. */
+	static final class Event
+	{
+		String name;
+		String label;
+		String metric;
+		String unit;
+		long endsAt;
+		boolean ready;
+		// 0 when the member is not on the board.
+		long place;
+		long gained;
+		// Who is just above, and by how much; null for first place or nobody.
+		String passName;
+		long passLeft;
+		String leaderName;
+		long leaderGained;
+	}
+
+	final java.util.List<Event> events = new java.util.ArrayList<>();
+
 	// The member's last few awards, newest first.
 	final java.util.List<Recent> recent = new java.util.ArrayList<>();
 
@@ -132,7 +153,7 @@ final class ClanInfo
 	// Every rank, in the order the clan lists them.
 	final java.util.List<RankRow> ranks = new java.util.ArrayList<>();
 
-	// Whether the bot counts this key's owner as clan staff, who keep the Wise Old Man group in step with the game.
+	// Whether the bot asks this key for the clan list, to keep the Wise Old Man group in step with the game.
 	boolean staff;
 
 	// Keyed by the game's name for a rank, with only letters and lower case.
@@ -204,6 +225,30 @@ final class ClanInfo
 			{
 				JsonObject r = el.getAsJsonObject();
 				c.ranks.add(new RankRow(str(r, "group"), str(r, "name"), str(r, "game"), str(r, "how")));
+			}
+		}
+
+		if (o.has("events") && o.get("events").isJsonArray())
+		{
+			for (JsonElement el : o.getAsJsonArray("events"))
+			{
+				JsonObject e = el.getAsJsonObject();
+				Event event = new Event();
+				event.name = str(e, "name");
+				event.label = str(e, "label");
+				event.metric = str(e, "metric");
+				event.unit = str(e, "unit");
+				event.endsAt = num(e, "endsAt");
+				event.ready = e.has("ready") && !e.get("ready").isJsonNull() && e.get("ready").getAsBoolean();
+				event.place = num(e, "place");
+				event.gained = num(e, "gained");
+				JsonObject pass = obj(e, "toPass");
+				event.passName = str(pass, "name");
+				event.passLeft = num(pass, "left");
+				JsonObject leader = obj(e, "leader");
+				event.leaderName = str(leader, "name");
+				event.leaderGained = num(leader, "gained");
+				c.events.add(event);
 			}
 		}
 

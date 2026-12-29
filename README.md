@@ -18,8 +18,9 @@ that clan's own server, not to RuneLite or any third party.
 - **Clan chat** (`Relay Clan Chat To Discord`, on by default, can be switched off): each clan chat line you
   see, who said it, what they said and the account type icon beside their name. The plugin never writes into
   the clan chat. `Show Discord Replies` shows the Discord channel as lines in your own game chat only.
-- **Clan member list, staff keys only:** the clan's member list (names, ranks, join dates) so the clan's
-  Wise Old Man group can follow the game. Nobody else's plugin sends it.
+- **Clan member list, when the clan's bot asks for it:** the clan's member list (names, ranks, join dates) so
+  the clan's Wise Old Man group can follow the game. The bot asks clan staff, and, if the clan has switched it
+  on, clan members too.
 
 It receives (`GET /plugin/v1/me?rsn=`, `/chat`, `/ping`): your clan points and rank progress, your last few
 point awards, the clan's ranks and rank pictures, and the links the clan has set. A key only answers for the

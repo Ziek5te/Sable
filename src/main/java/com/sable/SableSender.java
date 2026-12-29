@@ -329,7 +329,7 @@ class SableSender
 	/**
 	 * The clan's member list as the game shows it, for the bot to match the Wise Old Man group to.
 	 *
-	 * Staff only on the bot's side. Quiet on failure; the next look sends it again.
+	 * The bot decides whose list it takes. Quiet on failure; the next look sends it again.
 	 */
 	void postRoster(String clan, java.util.List<String[]> members, Consumer<String> done)
 	{
@@ -467,6 +467,21 @@ class SableSender
 	}
 
 	/** A line from Discord in the player's own game chat. Only they see it; it is never sent to the clan chat. */
+	/** How long a line from Discord stays in the chat box. Long enough for a talk to be followed by whoever stays online. */
+	static final int DISCORD_LINE_SECONDS = 3600;
+
+	/** Whether a chat box line is one of ours from Discord and has had its time. */
+	static boolean oldDiscordLine(String line, int img, int writtenAt, long nowSeconds)
+	{
+		return line != null && line.contains("<img=" + img + ">") && nowSeconds - writtenAt >= DISCORD_LINE_SECONDS;
+	}
+
+	/** The picture that marks a line as from Discord, or -1 before there is one. */
+	int discordImg()
+	{
+		return discordIcon < 0 ? -1 : chatIconManager.chatIconIndex(discordIcon);
+	}
+
 	void discordLine(String name, String text)
 	{
 		String clean = text.replace('<', ' ').replace('>', ' ');

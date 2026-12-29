@@ -155,6 +155,21 @@ final class SablePanel extends PluginPanel
 			+ "|" + liveRank + "|" + source.version() + "|" + ladderMessage + "|" + ranksOpen + "|"
 			+ (clan == null ? "" : clan.recent.size() + (clan.recent.isEmpty() ? "" : "/" + clan.recent.get(0).at) + "/" + clan.accounts + clan.linkInvite + clan.linkEvents + clan.linkAnnouncements + clan.linkLeaderboard) + "|" + (clan == null ? "" : clan.ladderOn + "/" + clan.ladderPending + "/" + clan.ladderTargets.size());
 
+		// New standings redraw the panel too, and so does each passing hour.
+		if (clan != null)
+		{
+			StringBuilder week = new StringBuilder();
+
+			for (ClanInfo.Event e : clan.events)
+			{
+				week.append('|').append(e.label).append('/').append(e.ready).append('/').append(e.place).append('/').append(e.gained)
+					.append('/').append(e.passName).append('/').append(e.passLeft).append('/').append(e.leaderName).append('/').append(e.leaderGained)
+					.append('/').append(AccountView.timeLeft(e.endsAt, System.currentTimeMillis()));
+			}
+
+			key += week;
+		}
+
 		if (!force && key.equals(lastKey))
 		{
 			return;
@@ -197,6 +212,12 @@ final class SablePanel extends PluginPanel
 		page.add(AccountView.clan(clan, liveRank, icons, this::askToSwitch, ladderMessage));
 		// Right under the last line of the block, not floating below it.
 		page.add(Ui.separator(2));
+
+		if (clan != null && !clan.events.isEmpty())
+		{
+			page.add(AccountView.week(clan, icons, System.currentTimeMillis()));
+			page.add(Ui.separator());
+		}
 
 		if (clan != null && !clan.recent.isEmpty())
 		{

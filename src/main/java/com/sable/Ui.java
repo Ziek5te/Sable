@@ -546,13 +546,13 @@ final class Ui
 		@Override
 		public Dimension getPreferredSize()
 		{
-			return new Dimension(10, 30);
+			return new Dimension(10, 44);
 		}
 
 		@Override
 		public Dimension getMaximumSize()
 		{
-			return new Dimension(Integer.MAX_VALUE, 30);
+			return new Dimension(Integer.MAX_VALUE, 44);
 		}
 
 		@Override
@@ -574,10 +574,11 @@ final class Ui
 			}
 
 			g.setColor(MUTED);
-			g.drawString(note, Math.max(x, w - noteWidth), 12);
+			// Under the bar, so a long rank name has the whole first line.
+			g.drawString(note, Math.max(0, w - noteWidth), 39);
 
 			g.setColor(TEXT);
-			g.drawString(fit(title, fm, Math.max(20, w - x - noteWidth - 8)), x, 12);
+			g.drawString(fit(title, fm, Math.max(20, w - x)), x, 12);
 
 			g.setColor(TRACK);
 			g.fillRoundRect(0, 20, w, 6, 6, 6);

@@ -394,7 +394,18 @@ final class AccountView
 		}
 
 		// Several bosses sharing a week are joined by "+": the first one stands for them.
-		String wanted = letters(m.group(1).split("\\+")[0]);
+		return skill(m.group(1).split("\\+")[0]);
+	}
+
+	/** The hiscore entry for a skill or boss by name, or null. */
+	static HiscoreSkill skill(String name)
+	{
+		if (name == null)
+		{
+			return null;
+		}
+
+		String wanted = letters(name);
 
 		if (wanted.equals("runecrafting"))
 		{
@@ -415,6 +426,78 @@ final class AccountView
 	private static String letters(String s)
 	{
 		return s.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+	}
+
+	/** Time left in a week: "2d 4h left", then hours and minutes. */
+	static String timeLeft(long until, long now)
+	{
+		long minutes = Math.max(0, (until - now) / 60_000);
+		long hours = minutes / 60;
+
+		if (hours >= 24)
+		{
+			return (hours / 24) + "d " + (hours % 24) + "h left";
+		}
+
+		return hours > 0 ? hours + "h left" : minutes + "m left";
+	}
+
+	/** Boss and Skill of the Week with where the member stands. Nothing at all when neither is running. */
+	static JPanel week(ClanInfo c, Icons icons, long now)
+	{
+		JPanel p = Ui.column();
+
+		if (c == null || c.events.isEmpty())
+		{
+			return p;
+		}
+
+		p.add(Ui.heading("This week"));
+
+		for (ClanInfo.Event e : c.events)
+		{
+			Ui.gap(p, 6);
+			HiscoreSkill metric = skill(e.metric);
+			p.add(new Ui.Row(e.label == null ? e.name : e.label, icons == null || metric == null ? null : icons.sprite(metric.getSpriteId())));
+			p.add(Ui.note(e.name + " \u00B7 " + timeLeft(e.endsAt, now)));
+
+			String unit = " " + (e.unit == null ? "" : e.unit);
+
+			if (!e.ready)
+			{
+				p.add(Ui.note("Standings are loading."));
+				continue;
+			}
+
+			if (e.place > 0)
+			{
+				p.add(new Ui.Line("You are " + ordinal(e.place), number(e.gained) + unit, null, Ui.TEXT, Ui.GOLD, false));
+
+				if (e.passName != null)
+				{
+					p.add(Ui.note(number(e.passLeft) + unit + " more to pass " + e.passName + "."));
+				}
+			}
+			else
+			{
+				p.add(Ui.note("Not on the board yet."));
+
+				if (e.leaderName != null)
+				{
+					p.add(new Ui.Line("Leader: " + e.leaderName, number(e.leaderGained) + unit, null, Ui.TEXT, Ui.MUTED, false));
+				}
+			}
+		}
+
+		return p;
+	}
+
+	private static String ordinal(long n)
+	{
+		long hundred = n % 100;
+		String end = hundred >= 11 && hundred <= 13 ? "th" : n % 10 == 1 ? "st" : n % 10 == 2 ? "nd" : n % 10 == 3 ? "rd" : "th";
+
+		return n + end;
 	}
 
 	/** How long ago, in the words a person would use. */

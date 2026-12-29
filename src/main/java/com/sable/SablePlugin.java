@@ -22,7 +22,9 @@ import javax.inject.Inject;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.ChatLineBuffer;
 import net.runelite.api.ChatMessageType;
+import net.runelite.api.MessageNode;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.IconID;
@@ -281,6 +283,7 @@ public class SablePlugin extends Plugin
 		jobs.add(executor.scheduleWithFixedDelay(() -> sender.fetchClan(currentName, this::applyClan), 5, 300, TimeUnit.SECONDS));
 		jobs.add(executor.scheduleWithFixedDelay(() -> panel.refresh(false), 3, 3, TimeUnit.SECONDS));
 		jobs.add(executor.scheduleWithFixedDelay(this::pollDiscordChat, 8, CHAT_POLL_SECONDS, TimeUnit.SECONDS));
+		jobs.add(executor.scheduleWithFixedDelay(() -> clientThread.invoke(this::dropOldDiscordLines), 30, 30, TimeUnit.SECONDS));
 		jobs.add(executor.scheduleWithFixedDelay(this::syncRoster, 45, 120, TimeUnit.SECONDS));
 	}
 
@@ -844,7 +847,7 @@ public class SablePlugin extends Plugin
 	}
 
 	/**
-	 * Staff only: the clan's member list, sent to the bot when it has changed.
+	 * The clan's member list, sent to the bot when it has changed, by keys the bot asks for it.
 	 *
 	 * The bot makes the Wise Old Man group match it. Sent again every few hours
 	 * even when nothing moved, so a change the bot refused is not stuck for good.
@@ -902,6 +905,41 @@ public class SablePlugin extends Plugin
 				}
 			});
 		});
+	}
+
+	/**
+	 * Takes lines from Discord out of the chat box once they are old.
+	 *
+	 * The chat box keeps a line until newer ones push it out, and RuneLite's chat
+	 * history brings it back after a hop, so talk from hours ago read as current.
+	 */
+	private void dropOldDiscordLines()
+	{
+		int img = sender.discordImg();
+		ChatLineBuffer lines = client.getChatLineMap().get(ChatMessageType.CONSOLE.getType());
+
+		if (img < 0 || lines == null)
+		{
+			return;
+		}
+
+		long now = System.currentTimeMillis() / 1000;
+		boolean removed = false;
+
+		for (MessageNode node : lines.getLines().clone())
+		{
+			if (node != null && (SableSender.oldDiscordLine(node.getRuneLiteFormatMessage(), img, node.getTimestamp(), now)
+				|| SableSender.oldDiscordLine(node.getValue(), img, node.getTimestamp(), now)))
+			{
+				lines.removeMessageNode(node);
+				removed = true;
+			}
+		}
+
+		if (removed)
+		{
+			client.refreshChat();
+		}
 	}
 
 	/** What was written in the clan's Discord chat channel, shown in this player's own game chat. */

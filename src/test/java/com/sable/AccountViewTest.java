@@ -571,6 +571,28 @@ public class AccountViewTest
 		ImageIO.write(image, "png", new File("build/" + name));
 	}
 
+	@Test
+	public void theWeekShowsPlaceAndWhoToPassOrTheLeaderAndNothingWithoutAnEvent()
+	{
+		assertEquals("2d 4h left", AccountView.timeLeft(52 * 3_600_000L, 0));
+		assertEquals("20h left", AccountView.timeLeft(20 * 3_600_000L, 0));
+		assertEquals("5m left", AccountView.timeLeft(5 * 60_000L, 0));
+
+		// An older bot says nothing about events.
+		ClanInfo old = ClanInfo.fromJson(new JsonParser().parse("{}").getAsJsonObject());
+		assertEquals(0, AccountView.week(old, null, 0).getComponentCount());
+
+		ClanInfo loading = ClanInfo.fromJson(new JsonParser().parse(
+			"{\"events\":[{\"name\":\"Boss of the Week\",\"label\":\"Dagannoth Kings\",\"metric\":\"dagannoth_prime\",\"unit\":\"kills\",\"endsAt\":1,\"ready\":false,\"place\":null,\"gained\":null,\"toPass\":null,\"leader\":null}]}").getAsJsonObject());
+		assertEquals(0, find(AccountView.week(loading, null, 0), Ui.Line.class).size());
+		assertNotNull(AccountView.skill("dagannoth_prime"));
+		assertNotNull(AccountView.skill("runecrafting"));
+
+		ClanInfo first = ClanInfo.fromJson(new JsonParser().parse(
+			"{\"events\":[{\"name\":\"Boss of the Week\",\"label\":\"Zulrah\",\"metric\":\"zulrah\",\"unit\":\"kills\",\"endsAt\":1,\"ready\":true,\"place\":1,\"gained\":9,\"toPass\":null}]}").getAsJsonObject());
+		assertEquals(1, find(AccountView.week(first, null, 0), Ui.Line.class).size());
+	}
+
 	/** Writes the panel as it looks in its main states, for looking at. Asserts only that the pictures are made. */
 	@Test
 	public void thePanelPicturesAreWritten() throws Exception
@@ -585,6 +607,8 @@ public class AccountViewTest
 				+ "\"pvm\":{\"rank\":\"Bladed\",\"game\":\"Duellist\",\"from\":500,\"next\":{\"name\":\"Tempered\",\"left\":337,\"at\":1000}},"
 				+ "\"loyalty\":{\"days\":85,\"rank\":\"Sworn\",\"game\":\"Steel\",\"from\":30,\"next\":{\"name\":\"Stalwart\",\"left\":5,\"at\":90}},"
 				+ "\"ladder\":{\"inClan\":true,\"on\":\"charter\",\"pending\":null,\"targets\":[{\"to\":\"loyalty\",\"rankName\":\"Sworn\"}]},"
+				+ "\"events\":[{\"name\":\"Boss of the Week\",\"label\":\"Araxxor\",\"metric\":\"araxxor\",\"unit\":\"kills\",\"endsAt\":" + (now + 52 * 3_600_000L + 60_000L) + ",\"ready\":true,\"place\":4,\"gained\":312,\"toPass\":{\"name\":\"Alice\",\"left\":18},\"leader\":{\"name\":\"Bob\",\"gained\":500}},"
+				+ "{\"name\":\"Skill of the Week\",\"label\":\"Agility\",\"metric\":\"agility\",\"unit\":\"xp\",\"endsAt\":" + (now + 121 * 3_600_000L + 60_000L) + ",\"ready\":true,\"place\":null,\"gained\":null,\"toPass\":null,\"leader\":{\"name\":\"Bob\",\"gained\":1204331}}],"
 				+ "\"recent\":[{\"what\":\"Tome of Fire (empty)\",\"points\":2,\"at\":" + (now - 19 * 86_400_000L) + ",\"detail\":\"Drop on Ziek5te\",\"url\":\"https://discord.com/channels/1/2/3\"},"
 				+ "{\"what\":\"Skotos\",\"points\":50,\"at\":" + (now - 24 * 86_400_000L) + "},"
 				+ "{\"what\":\"Justiciar faceguard\",\"points\":4,\"at\":" + (now - 38 * 86_400_000L) + ",\"url\":\"https://discord.com/channels/1/2/4\"},"
